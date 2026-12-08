@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green Guard Technologies | AI Smart Waste Management Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    /* Custom scrollbar for clean executive aesthetic */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Animated dashed route line */
+    @keyframes dashMove {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .route-animated {
+      stroke-dasharray: 8, 6;
+      animation: dashMove 0.9s linear infinite;
+    }
+    /* Pulse effect for overflow bins */
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.85);
+        opacity: 0.85;
+      }
+      70% {
+        transform: scale(1.65);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.65);
+        opacity: 0;
+      }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    /* Print styling for Reports tab */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: white !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- WhatsApp Modal Preview -->
+  <div id="whatsapp-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-[#075E54] text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-[#25D366] flex items-center justify-center font-bold text-white shadow-xs">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg>
+          </div>
+          <div>
+            <h3 class="font-semibold text-sm">WhatsApp Driver Alert</h3>
+            <p class="text-xs text-emerald-100">Low-bandwidth field notification</p>
+          </div>
+        </div>
+        <button onclick="closeWhatsAppModal()" class="text-white/80 hover:text-white p-1 rounded-lg">✕</button>
+      </div>
+      <div class="p-5 bg-[#ECE5DD] space-y-3">
+        <div class="bg-white rounded-xl p-3.5 shadow-xs text-sm text-slate-800 border-l-4 border-[#25D366]">
+          <p class="font-bold text-[#075E54] text-xs mb-1">GREEN GUARD DISPATCH • WARD 12</p>
+          <p id="wa-message-body" class="whitespace-pre-line leading-relaxed text-xs sm:text-sm"></p>
+          <p class="text-[10px] text-slate-400 text-right mt-1.5">11:49 AM ✓✓</p>
+        </div>
+      </div>
+      <div class="p-4 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+        <button onclick="closeWhatsAppModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancel</button>
+        <button onclick="confirmWhatsAppSend()" class="px-4 py-2 text-sm font-semibold text-white bg-[#25D366] hover:bg-[#1ebe5d] rounded-xl shadow-xs transition flex items-center gap-1.5">
+          <span>Send to Driver</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Top Header -->
+  <header class="lg:hidden bg-[#14452F] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-md no-print">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
+        <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-1.5 3.5-5 5.5-5 9.5a5 5 0 0010 0c0-4-3.5-6-5-9.5z" />
+        </svg>
+      </div>
+      <div>
+        <span class="font-bold tracking-tight text-base block leading-none">GREEN GUARD</span>
+        <span class="text-[10px] text-emerald-200 uppercase tracking-wider">Smart Waste AI</span>
+      </div>
+    </div>
+    <button onclick="toggleMobileSidebar()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white" aria-label="Toggle Menu">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-[#14452F] text-white flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200 ease-in-out shrink-0 shadow-xl no-print">
+    <div>
+      <!-- Brand Header -->
+      <div class="p-5 border-b border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center shadow-md">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-extrabold text-lg tracking-tight leading-tight">GREEN GUARD</h1>
+            <p class="text-[11px] text-emerald-200/80 font-medium">Technologies • IoT + AI</p>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar()" class="lg:hidden text-white/70 hover:text-white p-1">✕</button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="p-3 space-y-1.5 mt-2">
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold bg-white/15 text-white shadow-xs transition">
+          <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button onclick="switchTab('simulator')" id="nav-simulator" class="nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white transition">
+          <div class="flex items-center gap-3">
+            <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
+            <span>IoT Bin Simulator</span>
+          </div>
+          <span class="px-1.5 py-0.5 text-[10px] font-bold bg-emerald-400 text-[#14452F] rounded-md">LIVE</span>
+        </button>
+
+        <button onclick="switchTab('bins')" id="nav-bins" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white transition">
+          <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          <span>Bin Status (45)</span>
+        </button>
+
+        <button onclick="switchTab('vehicles')" id="nav-vehicles" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white transition">
+          <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+          <span>Vehicles (6)</span>
+        </button>
+
+        <button onclick="switchTab('routes')" id="nav-routes" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white transition">
+          <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+          <span>Routes & AI Analytics</span>
+        </button>
+
+        <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white transition">
+          <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span>Municipal Reports</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Persona Profile Card (Ravi Kumar) -->
+    <div class="p-4 border-t border-white/10 bg-[#0f3624]">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-emerald-600 border-2 border-emerald-300 flex items-center justify-center font-bold text-sm text-white shrink-0">
+          RK
+        </div>
+        <div class="min-w-0">
+          <p class="text-sm font-bold text-white truncate">Ravi Kumar</p>
+          <p class="text-xs text-emerald-200/80 truncate">Supervisor • Ward No. 12</p>
+        </div>
+      </div>
+      <div class="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-emerald-200/75">
+        <span>Offline Cache: Ready</span>
+        <span class="flex items-center gap-1 text-emerald-300 font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Cloud Sync
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header Bar -->
+    <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 no-print">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-800">Waste Management Supervisor Dashboard</h2>
+          <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-[#1B5E20] border border-emerald-200">
+            Ward No. 12 • Yamnampet & Ghatkesar
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 mt-0.5">Real-time Ultrasonic IoT Telemetry & AI Dynamic Collection Routing</p>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <!-- Live IoT Auto-Stream Toggle -->
+        <button id="live-stream-btn" onclick="toggleLiveStream()" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+          <span id="live-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="live-stream-label">Auto IoT Feed: OFF</span>
+        </button>
+
+        <!-- Quick Reset Demo Button -->
+        <button onclick="resetDemoState()" title="Reset simulation to initial report metrics" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition">
+          Reset Demo
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+
+      <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <!-- KPI Summary Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- Total Bins -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Bins Monitored</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="kpi-total" class="text-3xl font-extrabold text-slate-800">45</span>
+                <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">100% Online</span>
+              </div>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-[#1B5E20] flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </div>
+          </div>
+
+          <!-- Bins Near-Full -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-amber-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Bins Near-Full (70–90%)</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="kpi-nearfull" class="text-3xl font-extrabold text-amber-600">8</span>
+                <span class="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">Priority Queue</span>
+              </div>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bins Overflowing -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-red-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Bins Overflowing (&gt;90%)</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="kpi-overflow" class="text-3xl font-extrabold text-red-600">3</span>
+                <span id="kpi-overflow-badge" class="text-xs font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded-full">Immediate Action</span>
+              </div>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            </div>
+          </div>
+
+          <!-- Active Collection Vehicles -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Collection Vehicles</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="kpi-vehicles" class="text-3xl font-extrabold text-sky-700">6</span>
+                <span class="text-xs font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">GPS Tracked</span>
+              </div>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map + Right Alerts & AI Dispatch Grid -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          <!-- Interactive Ward Map Card (8 cols) -->
+          <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 text-base">Ward No. 12 – Yamnampet & Ghatkesar (Hyderabad)</h3>
+                <p class="text-xs text-slate-500">Click any bin pin to inspect ultrasonic telemetry or trigger single-bin dispatch</p>
+              </div>
+              <!-- Map Legend -->
+              <div class="flex flex-wrap items-center gap-3 text-xs font-medium bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/70">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Normal (&lt;70%)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Near-full (70–90%)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> Overflow (&gt;90%)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-[#1B5E20]"></span> Truck #12</span>
+              </div>
+            </div>
+
+            <!-- Interactive SVG Ward Map -->
+            <div class="relative bg-[#eef2f6] flex-1 min-h-[420px] sm:min-h-[480px] select-none overflow-hidden">
+              <svg id="ward-map-svg" viewBox="0 0 800 500" class="w-full h-full object-cover">
+                <defs>
+                  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <!-- Map Base -->
+                <rect width="800" height="500" fill="#f8fafc" />
+                <rect width="800" height="500" fill="url(#grid)" />
+
+                <!-- Green Parks & Water Bodies for Hyderabad / Ghatkesar Geography -->
+                <path d="M 40 310 Q 120 290 170 350 T 130 460 L 30 460 Z" fill="#dcfce7" stroke="#bbf7d0" stroke-width="1.5" />
+                <text x="65" y="395" fill="#166534" font-size="11" font-weight="600" opacity="0.7">SNIST Green Zone</text>
+
+                <path d="M 610 40 Q 710 30 760 95 T 730 185 L 620 160 Z" fill="#e0f2fe" stroke="#bae6fd" stroke-width="1.5" />
+                <text x="650" y="110" fill="#0369a1" font-size="11" font-weight="600" opacity="0.75">Ghatkesar Cheruvu</text>
+
+                <!-- Major Road Network (NH-163 Warangal Highway & Local Ward Roads) -->
+                <!-- Warangal Highway (Diagonal Main Artery) -->
+                <path d="M 0 130 L 800 340" stroke="#cbd5e1" stroke-width="18" stroke-linecap="round" />
+                <path d="M 0 130 L 800 340" stroke="#ffffff" stroke-width="14" stroke-linecap="round" />
+                <path d="M 0 130 L 800 340" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="10,8" />
+                <text x="490" y="248" fill="#64748b" font-size="10" font-weight="700" transform="rotate(14.7 490 248)">NH-163 WARANGAL HIGHWAY</text>
+
+                <!-- Yamnampet - Ghatkesar Road -->
+                <path d="M 190 0 L 340 500" stroke="#cbd5e1" stroke-width="14" />
+                <path d="M 190 0 L 340 500" stroke="#ffffff" stroke-width="10" />
+                <text x="225" y="85" fill="#64748b" font-size="10" font-weight="600" transform="rotate(73 225 85)">YAMNAMPET ROAD</text>
+
+                <!-- Market Cross Road -->
+                <path d="M 80 390 L 680 120" stroke="#cbd5e1" stroke-width="12" />
+                <path d="M 80 390 L 680 120" stroke="#ffffff" stroke-width="8" />
+
+                <!-- Secondary Colony Lanes -->
+                <path d="M 460 30 L 580 470" stroke="#e2e8f0" stroke-width="8" />
+                <path d="M 50 230 L 740 430" stroke="#e2e8f0" stroke-width="7" />
+
+                <!-- Landmark Labels -->
+                <g font-size="11" font-weight="700" fill="#475569">
+                  <text x="345" y="155">Ghatkesar Market</text>
+                  <text x="255" y="255">Ghatkesar Bus Stop</text>
+                  <text x="485" y="135">Main Road Colony</text>
+                  <text x="435" y="345">School Lane</text>
+                  <text x="145" y="165">Yamnampet Junction</text>
+                  <text x="585" y="395">Sanitation Depot</text>
+                </g>
+
+                <!-- AI Optimized Route Path (Dynamic Polyline) -->
+                <polyline id="ai-route-line" points="" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="route-animated" />
+
+                <!-- Bin Pins Layer (Populated by JS) -->
+                <g id="map-bins-layer"></g>
+
+                <!-- Collection Vehicle #12 Layer -->
+                <g id="vehicle-12-marker" transform="translate(610, 385)" class="transition-transform duration-300">
+                  <circle cx="0" cy="0" r="22" fill="#1B5E20" opacity="0.18" />
+                  <rect x="-24" y="-14" width="48" height="28" rx="7" fill="#1B5E20" stroke="#ffffff" stroke-width="2" />
+                  <text x="0" y="4" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">TRK #12</text>
+                </g>
+              </svg>
+
+              <!-- Selected Bin Floating Inspector Overlay -->
+              <div id="bin-inspector-card" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-80 bg-white/95 backdrop-blur-xs rounded-2xl shadow-lg border border-slate-200 p-4 transition-all">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span id="insp-id" class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-slate-800 text-white">#04</span>
+                      <h4 id="insp-name" class="font-bold text-sm text-slate-800">Ghatkesar Market</h4>
+                    </div>
+                    <p id="insp-meta" class="text-[11px] text-slate-500 mt-1">Ultrasonic Sensor: 4.2 cm • Solar: 94%</p>
+                  </div>
+                  <button onclick="closeBinInspector()" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-1">✕</button>
+                </div>
+                <div class="mt-3">
+                  <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span>Current Fill Level</span>
+                    <span id="insp-fill-text" class="text-red-600">98% (OVERFLOW)</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="insp-fill-bar" class="h-full bg-red-600 rounded-full transition-all" style="width: 98%"></div>
+                  </div>
+                </div>
+                <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-2">
+                  <button onclick="emptySelectedBin()" class="flex-1 py-1.5 px-3 rounded-xl bg-[#1B5E20] hover:bg-[#14452F] text-white text-xs font-semibold transition">
+                    Mark Collected (0%)
+                  </button>
+                  <button onclick="openWhatsAppForSelected()" class="py-1.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#1B5E20] border border-emerald-200 text-xs font-semibold transition">
+                    WhatsApp Alert
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Active Alerts + AI Route Optimization Summary (4 cols) -->
+          <div class="xl:col-span-4 flex flex-col gap-6">
+            <!-- Active Alerts Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-red-600 animate-ping"></span>
+                  <h3 class="font-bold text-slate-800 text-sm uppercase tracking-wide">Active Alerts (<span id="alert-count">11</span>)</h3>
+                </div>
+                <button onclick="openWhatsAppDispatchModal()" class="text-xs font-semibold text-[#1B5E20] hover:underline flex items-center gap-1">
+                  <span>WhatsApp Driver</span>
+                </button>
+              </div>
+
+              <div id="alerts-list" class="p-4 space-y-2.5 max-h-[260px] overflow-y-auto">
+                <!-- Populated dynamically via JS -->
+              </div>
+            </div>
+
+            <!-- AI Route Optimization Summary Card -->
+            <div class="bg-gradient-to-br from-[#14452F] to-[#1B5E20] text-white rounded-2xl p-5 shadow-md flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/15 text-emerald-200">
+                    AI Route Optimization Engine
+                  </span>
+                  <span class="text-xs text-emerald-200 font-medium">TSP Heuristic</span>
+                </div>
+
+                <h3 class="text-lg font-bold mt-3">Priority Collection Sequence</h3>
+                <div class="mt-2.5 bg-white/10 rounded-xl p-3 border border-white/15">
+                  <p class="text-xs text-emerald-200 font-medium">Recommended Stop Order:</p>
+                  <p id="ai-route-sequence" class="text-sm sm:text-base font-extrabold tracking-wide mt-0.5 text-white">
+                    Bins: #04 → #11 → #08 → #15
+                  </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                  <div class="bg-white/10 rounded-xl p-3">
+                    <p class="text-[11px] text-emerald-200">Estimated Time</p>
+                    <p id="ai-est-time" class="text-lg font-extrabold mt-0.5">45 mins</p>
+                  </div>
+                  <div class="bg-white/10 rounded-xl p-3">
+                    <p class="text-[11px] text-emerald-200">Fuel Saved</p>
+                    <p id="ai-fuel-saved" class="text-lg font-extrabold text-emerald-300 mt-0.5">15% (4.2 L)</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-5 space-y-2.5">
+                <!-- Progress bar shown during vehicle dispatch simulation -->
+                <div id="dispatch-progress-wrap" class="hidden bg-black/25 rounded-xl p-3">
+                  <div class="flex justify-between text-xs font-semibold mb-1.5">
+                    <span id="dispatch-status-text">Vehicle #12 En Route...</span>
+                    <span id="dispatch-percent">0%</span>
+                  </div>
+                  <div class="w-full h-2 bg-white/20 rounded-full overflow-hidden">
+                    <div id="dispatch-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-200" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <button id="dispatch-btn" onclick="dispatchVehicle12()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#0f3624] font-extrabold text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  <span>Apply & Dispatch Vehicle #12</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: IOT BIN SIMULATOR ==================== -->
+      <section id="view-simulator" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[#1B5E20] bg-emerald-50 px-2.5 py-1 rounded-full">Hardware-in-the-Loop Digital Twin</span>
+              <h3 class="text-xl font-bold text-slate-800 mt-2">Smart Community Bin Telemetry Simulator</h3>
+              <p class="text-sm text-slate-500 mt-0.5">Simulate ultrasonic fill spikes on Ward 12 bins to observe real-time cloud ingestion, alert generation, and AI route recalculation.</p>
+            </div>
+            <button onclick="simulateRandomSpike()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-xs transition flex items-center gap-2">
+              <span>⚡ Simulate Random Overflow Spike</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+            <!-- Visual Smart Bin Hardware Diagram (Matches Figure 9.1(b) from report) -->
+            <div class="lg:col-span-5 bg-slate-50 rounded-2xl p-5 border border-slate-200/80 flex flex-col items-center justify-between">
+              <div class="w-full flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>ESP32 + HC-SR04 Ultrasonic</span>
+                <span id="sim-led-badge" class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold">LED: RED ALERT</span>
+              </div>
+
+              <!-- Interactive SVG Smart Bin Cutaway -->
+              <div class="my-4 w-full max-w-[260px]">
+                <svg viewBox="0 0 240 290" class="w-full h-auto drop-shadow-sm">
+                  <!-- Solar Panel on Lid -->
+                  <rect x="65" y="12" width="110" height="14" rx="4" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5" />
+                  <line x1="92" y1="12" x2="92" y2="26" stroke="#60a5fa" stroke-width="1" />
+                  <line x1="120" y1="12" x2="120" y2="26" stroke="#60a5fa" stroke-width="1" />
+                  <line x1="148" y1="12" x2="148" y2="26" stroke="#60a5fa" stroke-width="1" />
+
+                  <!-- Bin Lid -->
+                  <path d="M 35 32 Q 120 20 205 32 L 212 48 L 28 48 Z" fill="#1B5E20" />
+                  <!-- Ultrasonic Sensor Module Mounted Inside Lid -->
+                  <rect x="98" y="48" width="44" height="14" rx="3" fill="#0f172a" />
+                  <circle cx="110" cy="55" r="4" fill="#38bdf8" />
+                  <circle cx="130" cy="55" r="4" fill="#38bdf8" />
+
+                  <!-- Ultrasonic Waves -->
+                  <path d="M 105 70 Q 120 76 135 70" fill="none" stroke="#0284c7" stroke-width="2" stroke-dasharray="3,2" />
+                  <path d="M 100 82 Q 120 90 140 82" fill="none" stroke="#0284c7" stroke-width="2" stroke-dasharray="3,2" />
+
+                  <!-- Bin Body -->
+                  <path d="M 42 52 L 198 52 L 184 265 Q 182 275 170 275 L 70 275 Q 58 275 56 265 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+
+                  <!-- Dynamic Waste Fill Level Rect -->
+                  <clipPath id="bin-clip">
+                    <path d="M 45 55 L 195 55 L 181 263 Q 180 271 170 271 L 70 271 Q 60 271 59 263 Z" />
+                  </clipPath>
+                  <g clip-path="url(#bin-clip)">
+                    <rect id="sim-waste-rect" x="40" y="75" width="160" height="200" fill="#dc2626" class="transition-all duration-300" />
+                  </g>
+
+                  <!-- Threshold Markers on Bin Face -->
+                  <line x1="52" y1="95" x2="188" y2="95" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="4,3" />
+                  <text x="120" y="90" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800">HIGH (&gt;90% OVERFLOW)</text>
+
+                  <line x1="55" y1="145" x2="185" y2="145" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="4,3" />
+                  <text x="120" y="140" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">NEAR-FULL (70–90%)</text>
+
+                  <!-- Status LED on Front Rim -->
+                  <circle id="sim-led-circle" cx="185" cy="40" r="6" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" />
+                </svg>
+              </div>
+
+              <div class="w-full grid grid-cols-3 gap-2 text-center bg-white p-3 rounded-xl border border-slate-200">
+                <div>
+                  <p class="text-[10px] text-slate-400 uppercase font-bold">Distance</p>
+                  <p id="sim-distance" class="text-sm font-extrabold text-slate-800">2.4 cm</p>
+                </div>
+                <div>
+                  <p class="text-[10px] text-slate-400 uppercase font-bold">Battery</p>
+                  <p id="sim-battery" class="text-sm font-extrabold text-emerald-600">94%</p>
+                </div>
+                <div>
+                  <p class="text-[10px] text-slate-400 uppercase font-bold">Signal</p>
+                  <p class="text-sm font-extrabold text-sky-600">NB-IoT -78dBm</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Bin Controls (7 cols) -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200">
+                <label for="sim-bin-select" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Select Monitored Bin in Ward No. 12
+                </label>
+                <select id="sim-bin-select" onchange="updateSimulatorView()" class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#1B5E20]">
+                  <!-- Populated by JS -->
+                </select>
+
+                <div class="mt-5">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-bold text-slate-700">Manual Fill Level Override</span>
+                    <span id="sim-slider-val" class="text-lg font-extrabold text-red-600">98%</span>
+                  </div>
+                  <input id="sim-fill-slider" type="range" min="0" max="100" value="98" oninput="handleSimulatorSlider(this.value)" class="w-full accent-[#1B5E20] h-2.5 bg-slate-200 rounded-lg cursor-pointer" />
+                  <div class="flex justify-between text-[11px] text-slate-400 font-medium mt-1">
+                    <span>0% (Empty)</span>
+                    <span>50% (Normal)</span>
+                    <span>75% (Near-Full)</span>
+                    <span>95%+ (Overflow)</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5">
+                  <button onclick="adjustSelectedSimBin(15)" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+                    +15% Fill
+                  </button>
+                  <button onclick="setSelectedSimBin(96)" class="py-2.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition">
+                    Trigger Overflow
+                  </button>
+                  <button onclick="setSelectedSimBin(0)" class="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#1B5E20] border border-emerald-200 text-xs font-bold transition">
+                    Empty Bin (0%)
+                  </button>
+                  <button onclick="switchTab('dashboard')" class="py-2.5 px-3 rounded-xl bg-[#1B5E20] hover:bg-[#14452F] text-white text-xs font-bold transition">
+                    View on Map →
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live Cloud Ingestion Console -->
+              <div class="bg-slate-900 text-emerald-400 rounded-2xl p-4 font-mono text-xs overflow-hidden">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2 text-slate-400">
+                  <span>AWS IoT Core • Real-Time Telemetry Payload</span>
+                  <span class="text-emerald-400">200 OK</span>
+                </div>
+                <pre id="sim-json-payload" class="overflow-x-auto leading-relaxed text-[11px]"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: BIN STATUS TABLE ==================== -->
+      <section id="view-bins" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+            <div>
+              <h3 class="text-lg font-bold text-slate-800">Ward No. 12 Community Bins Inventory</h3>
+              <p class="text-xs text-slate-500">Live ultrasonic fill-level status across Yamnampet, Ghatkesar & SNIST surroundings</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              <input id="bin-search" type="text" oninput="renderBinsTable()" placeholder="Search Bin ID or location..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:ring-2 focus:ring-[#1B5E20] flex-1 sm:w-60" />
+              <select id="bin-filter" onchange="renderBinsTable()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium bg-white">
+                <option value="all">All Statuses</option>
+                <option value="overflow">Overflow (&gt;90%)</option>
+                <option value="nearfull">Near-Full (70–90%)</option>
+                <option value="normal">Normal (&lt;70%)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                  <th class="py-3 px-4 rounded-tl-xl">Bin ID</th>
+                  <th class="py-3 px-4">Landmark / Location</th>
+                  <th class="py-3 px-4">Fill Level</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4">Solar / Battery</th>
+                  <th class="py-3 px-4">Last Ping</th>
+                  <th class="py-3 px-4 text-right rounded-tr-xl">Action</th>
+                </tr>
+              </thead>
+              <tbody id="bins-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: VEHICLES FLEET ==================== -->
+      <section id="view-vehicles" class="hidden space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="vehicles-grid">
+          <!-- Populated via JS -->
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 5: ROUTES & AI ANALYTICS ==================== -->
+      <section id="view-routes" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+          <div class="max-w-3xl">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#1B5E20] bg-emerald-50 px-2.5 py-1 rounded-full">Operational Impact Proof</span>
+            <h3 class="text-xl font-bold text-slate-800 mt-2">Traditional Fixed Schedule vs. Green Guard AI Dynamic Routing</h3>
+            <p class="text-sm text-slate-500 mt-1">Comparison based on Ward No. 12 field baseline (45 community bins, 6 collection vehicles) addressing CPCB uncollected waste and municipal diesel waste.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <!-- Traditional Fixed Schedule -->
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h4 class="font-bold text-slate-700">Traditional Fixed Schedule</h4>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">Legacy Baseline</span>
+              </div>
+              <ul class="space-y-3 text-sm text-slate-600">
+                <li class="flex justify-between py-2 border-b border-slate-200/70">
+                  <span>Daily Fleet Distance</span>
+                  <span class="font-bold text-slate-800">142 km / day</span>
+                </li>
+                <li class="flex justify-between py-2 border-b border-slate-200/70">
+                  <span>Empty / Half-Full Bin Stops</span>
+                  <span class="font-bold text-red-600">44% Wasted Stops</span>
+                </li>
+                <li class="flex justify-between py-2 border-b border-slate-200/70">
+                  <span>Daily Diesel Consumption</span>
+                  <span class="font-bold text-slate-800">28.0 Litres</span>
+                </li>
+                <li class="flex justify-between py-2">
+                  <span>Avg. Overflow Resolution</span>
+                  <span class="font-bold text-red-600">18–24 hrs (Complaint-driven)</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Green Guard AI Route -->
+            <div class="rounded-2xl border-2 border-[#1B5E20] bg-emerald-50/40 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h4 class="font-bold text-[#1B5E20]">Green Guard AI Dynamic Routing</h4>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#1B5E20] text-white">AI Optimized</span>
+              </div>
+              <ul class="space-y-3 text-sm text-slate-700">
+                <li class="flex justify-between py-2 border-b border-emerald-200/70">
+                  <span>Daily Fleet Distance</span>
+                  <span class="font-bold text-[#1B5E20]">118 km / day (-16.9%)</span>
+                </li>
+                <li class="flex justify-between py-2 border-b border-emerald-200/70">
+                  <span>Empty / Half-Full Bin Stops</span>
+                  <span class="font-bold text-[#1B5E20]">&lt; 6% (Threshold &gt;70%)</span>
+                </li>
+                <li class="flex justify-between py-2 border-b border-emerald-200/70">
+                  <span>Daily Diesel Consumption</span>
+                  <span class="font-bold text-[#1B5E20]">23.8 Litres (4.2 L Saved)</span>
+                </li>
+                <li class="flex justify-between py-2">
+                  <span>Avg. Overflow Resolution</span>
+                  <span class="font-bold text-[#1B5E20]">&lt; 45 mins (Proactive Alert)</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Visual Bar Comparison -->
+          <div class="mt-6 bg-slate-50 rounded-2xl p-5 border border-slate-200">
+            <h4 class="text-sm font-bold text-slate-800 mb-4">Monthly Municipal Resource Savings (Ward No. 12 Projection)</h4>
+            <div class="space-y-4">
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span>Fuel Cost Reduction (₹11,970 / month saved per ward)</span>
+                  <span class="text-[#1B5E20]">15% Savings</span>
+                </div>
+                <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-[#1B5E20] rounded-full" style="width: 85%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span>Citizen Overflow Complaints Reduction</span>
+                  <span class="text-[#1B5E20]">-78% Reduction</span>
+                </div>
+                <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width: 78%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 6: REPORTS ==================== -->
+      <section id="view-reports" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-[#1B5E20]">Swachh Survekshan & Municipal Compliance</p>
+              <h3 class="text-xl font-bold text-slate-800 mt-1">Ward No. 12 Daily Sanitation Performance Summary</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Supervisor: Ravi Kumar • Yamnampet & Ghatkesar Circle, Hyderabad</p>
+            </div>
+            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-[#1B5E20] hover:bg-[#14452F] text-white text-sm font-semibold shadow-xs transition flex items-center gap-2 no-print">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+              <span>Download / Print Ward Summary</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 my-6">
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <p class="text-xs font-semibold text-emerald-800">Daily Waste Collected</p>
+              <p class="text-2xl font-extrabold text-[#1B5E20] mt-1">18.4 Tonnes</p>
+              <p class="text-xs text-emerald-700 mt-1">99.2% Collection Efficiency</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+              <p class="text-xs font-semibold text-sky-800">Citizen Complaints Reduced</p>
+              <p class="text-2xl font-extrabold text-sky-900 mt-1">-78%</p>
+              <p class="text-xs text-sky-700 mt-1">Down from 14/day to 3/day</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+              <p class="text-xs font-semibold text-amber-800">Fuel & CO₂ Saved Today</p>
+              <p class="text-2xl font-extrabold text-amber-900 mt-1">4.2 L / 11.2 kg</p>
+              <p class="text-xs text-amber-700 mt-1">Aligned with SDG 11, 12 & 13</p>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs text-slate-600 space-y-1.5">
+            <p class="font-bold text-slate-800">Venture Note – Green Guard Technologies (Wadhwani Ignite Lite Cohort 2026)</p>
+            <p>Developed by Shilpkar Lovey, Kunta Nivedhitha, and Pujari Thanishka (Dept. of CSE - Data Science, Sreenidhi Institute of Science and Technology, Hyderabad).</p>
+            <p>Addresses CPCB reported urban waste collection gaps through low-cost ultrasonic IoT sensors, cloud telemetry, and AI route optimization designed for Indian Urban Local Bodies.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA MODEL: Ward No. 12 (Yamnampet & Ghatkesar, Hyderabad)
+    // =========================================================================
+    const INITIAL_BINS = [
+      { id: '04', name: 'Ghatkesar Market', fill: 98, x: 375, y: 175, battery: 94, lastPing: '1 min ago' },
+      { id: '11', name: 'Near Bus Stop', fill: 92, x: 310, y: 245, battery: 89, lastPing: '2 mins ago' },
+      { id: '27', name: 'Railway Station Road', fill: 91, x: 540, y: 205, battery: 92, lastPing: '1 min ago' },
+      { id: '08', name: 'Main Road Colony', fill: 84, x: 470, y: 150, battery: 96, lastPing: '3 mins ago' },
+      { id: '15', name: 'School Lane', fill: 78, x: 430, y: 325, battery: 91, lastPing: '2 mins ago' },
+      { id: '19', name: 'Yamnampet Junction', fill: 81, x: 205, y: 180, battery: 87, lastPing: '4 mins ago' },
+      { id: '22', name: 'Annojiguda Cross', fill: 76, x: 135, y: 240, battery: 95, lastPing: '5 mins ago' },
+      { id: '31', name: 'Edulabad Kaman', fill: 74, x: 645, y: 270, battery: 90, lastPing: '3 mins ago' },
+      { id: '33', name: 'Kondapur Chowrasta', fill: 72, x: 270, y: 365, battery: 88, lastPing: '6 mins ago' },
+      { id: '39', name: 'Narepally Ward Office', fill: 75, x: 515, y: 390, battery: 93, lastPing: '2 mins ago' },
+      { id: '42', name: 'Ghatkesar Post Office', fill: 71, x: 390, y: 95, battery: 97, lastPing: '4 mins ago' },
+      { id: '01', name: 'SNIST Main Gate', fill: 42, x: 120, y: 345, battery: 98, lastPing: '1 min ago' },
+      { id: '06', name: 'Yamnampet Gram Panchayat', fill: 55, x: 245, y: 115, battery: 94, lastPing: '3 mins ago' },
+      { id: '14', name: 'Shanti Nagar Park', fill: 36, x: 175, y: 415, battery: 91, lastPing: '7 mins ago' },
+      { id: '29', name: 'Cheruvu Bund East', fill: 48, x: 605, y: 145, battery: 86, lastPing: '5 mins ago' },
+      { id: '36', name: 'Industrial Estate Gate 2', fill: 61, x: 685, y: 345, battery: 92, lastPing: '2 mins ago' }
+    ];
+
+    // Background count of 29 additional normal bins in Ward 12 to match exact report KPI total of 45 bins
+    const BACKGROUND_NORMAL_BINS = 29;
+
+    const VEHICLES = [
+      { id: 'Vehicle #12', driver: 'Ramesh Yadav', phone: '+91 98490 11204', location: 'Sanitation Depot (Ward 12)', load: 35, status: 'Ready for AI Dispatch' },
+      { id: 'Vehicle #04', driver: 'K. Srinivas', phone: '+91 98490 22319', location: 'NH-163 East Sector', load: 68, status: 'En Route' },
+      { id: 'Vehicle #07', driver: 'Md. Ismail', phone: '+91 98490 33410', location: 'Yamnampet North Loop', load: 52, status: 'En Route' },
+      { id: 'Vehicle #09', driver: 'B. Narasimha', phone: '+91 98490 44582', location: 'Ghatkesar Old Town', load: 80, status: 'Returning to Transfer Station' },
+      { id: 'Vehicle #15', driver: 'P. Ravi Teja', phone: '+91 98490 55691', location: 'Edulabad Extension', load: 20, status: 'Idle / Standby' },
+      { id: 'Vehicle #18', driver: 'G. Venkatesh', phone: '+91 98490 66703', location: 'SNIST Institutional Zone', load: 45, status: 'En Route' }
+    ];
+
+    let bins = JSON.parse(JSON.stringify(INITIAL_BINS));
+    let selectedBinId = '04';
+    let isDispatching = false;
+    let liveStreamInterval = null;
+    let pendingWhatsAppText = '';
+
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
+    function getStatusInfo(fill) {
+      if (fill > 90) {
+        return {
+          key: 'overflow',
+          label: 'OVERFLOW',
+          color: '#dc2626',
+          bgClass: 'bg-red-50 text-red-700 border-red-200',
+          barClass: 'bg-red-600'
+        };
+      } else if (fill >= 70) {
+        return {
+          key: 'nearfull',
+          label: 'NEAR FULL',
+          color: '#d97706',
+          bgClass: 'bg-amber-50 text-amber-800 border-amber-200',
+          barClass: 'bg-amber-500'
+        };
+      }
+      return {
+        key: 'normal',
+        label: 'NORMAL',
+        color: '#16a34a',
+        bgClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        barClass: 'bg-emerald-600'
+      };
+    }
+
+    function showToast(title, message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderClass = type === 'alert' ? 'border-red-500' : 'border-[#1B5E20]';
+      toast.className = `pointer-events-auto bg-white border-l-4 ${borderClass} rounded-xl shadow-lg p-3.5 text-xs transition-all transform translate-y-0 opacity-100`;
+      toast.innerHTML = `
+        <p class="font-bold text-slate-800">${title}</p>
+        <p class="text-slate-600 mt-0.5">${message}</p>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // NAVIGATION & UI RENDERING
+    // =========================================================================
+    function switchTab(tabName) {
+      const views = ['dashboard', 'simulator', 'bins', 'vehicles', 'routes', 'reports'];
+      const titles = {
+        dashboard: 'Waste Management Supervisor Dashboard',
+        simulator: 'IoT Smart Bin Telemetry Simulator',
+        bins: 'Community Bin Fill-Level Status',
+        vehicles: 'Municipal Collection Fleet GPS',
+        routes: 'AI Route Optimization & Fuel Analytics',
+        reports: 'Ward Cleanliness & Swachh Reports'
+      };
+
+      views.forEach(v => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${v}`);
+        if (btn) {
+          btn.classList.remove('bg-white/15', 'text-white', 'font-semibold', 'shadow-xs');
+          btn.classList.add('text-emerald-100/80', 'font-medium');
+        }
+      });
+
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-white/15', 'text-white', 'font-semibold', 'shadow-xs');
+        activeBtn.classList.remove('text-emerald-100/80', 'font-medium');
+      }
+
+      document.getElementById('page-title').textContent = titles[tabName];
+
+      // Close mobile drawer if open
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+      }
+
+      if (tabName === 'simulator') updateSimulatorView();
+      if (tabName === 'bins') renderBinsTable();
+      if (tabName === 'vehicles') renderVehiclesGrid();
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      sidebar.classList.toggle('-translate-x-full');
+    }
+
+    // =========================================================================
+    // CORE DASHBOARD UPDATE ENGINE
+    // =========================================================================
+    function refreshAll() {
+      updateKPIs();
+      renderMapPinsAndRoute();
+      renderAlertsList();
+      renderBinsTable();
+      updateSimulatorView();
+    }
+
+    function updateKPIs() {
+      const overflowCount = bins.filter(b => b.fill > 90).length;
+      const nearFullCount = bins.filter(b => b.fill >= 70 && b.fill <= 90).length;
+
+      document.getElementById('kpi-total').textContent = bins.length + BACKGROUND_NORMAL_BINS;
+      document.getElementById('kpi-nearfull').textContent = nearFullCount;
+      document.getElementById('kpi-overflow').textContent = overflowCount;
+
+      const overflowBadge = document.getElementById('kpi-overflow-badge');
+      if (overflowCount === 0) {
+        overflowBadge.textContent = 'All Clear';
+        overflowBadge.className = 'text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full';
+      } else {
+        overflowBadge.textContent = 'Immediate Action';
+        overflowBadge.className = 'text-xs font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded-full';
+      }
+    }
+
+    function getPriorityRouteBins() {
+      // AI prioritizes overflow (>90%) and high near-full (>=78%) bins sorted by severity
+      return [...bins]
+        .filter(b => b.fill >= 78)
+        .sort((a, b) => b.fill - a.fill)
+        .slice(0, 4);
+    }
+
+    function renderMapPinsAndRoute() {
+      const pinsLayer = document.getElementById('map-bins-layer');
+      const routeLine = document.getElementById('ai-route-line');
+      pinsLayer.innerHTML = '';
+
+      // Update AI Route Polyline from Depot (610, 385) through priority bins
+      const priorityBins = getPriorityRouteBins();
+      if (priorityBins.length > 0) {
+        const points = ['610,385', ...priorityBins.map(b => `${b.x},${b.y}`)].join(' ');
+        routeLine.setAttribute('points', points);
+        document.getElementById('ai-route-sequence').textContent =
+          'Bins: ' + priorityBins.map(b => `#${b.id}`).join(' → ');
+        document.getElementById('ai-est-time').textContent = `${priorityBins.length * 11 + 1} mins`;
+        document.getElementById('ai-fuel-saved').textContent = `15% (${(priorityBins.length * 1.05).toFixed(1)} L)`;
+      } else {
+        routeLine.setAttribute('points', '');
+        document.getElementById('ai-route-sequence').textContent = 'All High-Priority Bins Cleared ✓';
+        document.getElementById('ai-est-time').textContent = '0 mins';
+        document.getElementById('ai-fuel-saved').textContent = '100% Optimal';
+      }
+
+      // Render each bin pin
+      bins.forEach(bin => {
+        const status = getStatusInfo(bin.fill);
+        const isSelected = bin.id === selectedBinId && !document.getElementById('bin-inspector-card').classList.contains('hidden');
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', `translate(${bin.x}, ${bin.y})`);
+        g.setAttribute('class', 'cursor-pointer');
+        g.onclick = () => inspectBin(bin.id);
+
+        // Pulse ring for overflow bins
+        if (bin.fill > 90) {
+          const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          pulse.setAttribute('r', '18');
+          pulse.setAttribute('fill', '#ef4444');
+          pulse.setAttribute('class', 'pulse-ring');
+          g.appendChild(pulse);
+        }
+
+        // Selection ring
+        if (isSelected) {
+          const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('r', '18');
+          ring.setAttribute('fill', 'none');
+          ring.setAttribute('stroke', '#0f172a');
+          ring.setAttribute('stroke-width', '2.5');
+          g.appendChild(ring);
+        }
+
+        // Pin Circle
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('r', '13');
+        circle.setAttribute('fill', status.color);
+        circle.setAttribute('stroke', '#ffffff');
+        circle.setAttribute('stroke-width', '2.5');
+        g.appendChild(circle);
+
+        // Bin ID Label
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.setAttribute('y', '4');
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('fill', '#ffffff');
+        label.setAttribute('font-size', '9.5');
+        label.setAttribute('font-weight', '800');
+        label.textContent = bin.id;
+        g.appendChild(label);
+
+        // Floating Callout Pill for Overflow/Near-Full Priority Bins
+        if (bin.fill >= 78) {
+          const badge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          badge.setAttribute('transform', 'translate(0, -22)');
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', '-48');
+          rect.setAttribute('y', '-11');
+          rect.setAttribute('width', '96');
+          rect.setAttribute('height', '16');
+          rect.setAttribute('rx', '5');
+          rect.setAttribute('fill', '#0f172a');
+          rect.setAttribute('opacity', '0.88');
+          badge.appendChild(rect);
+
+          const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          txt.setAttribute('y', '0');
+          txt.setAttribute('text-anchor', 'middle');
+          txt.setAttribute('fill', '#ffffff');
+          txt.setAttribute('font-size', '8.5');
+          txt.setAttribute('font-weight', '700');
+          txt.textContent = `#${bin.id} (${bin.fill}% ${status.label})`;
+          badge.appendChild(txt);
+          g.appendChild(badge);
+        }
+
+        pinsLayer.appendChild(g);
+      });
+    }
+
+    function renderAlertsList() {
+      const list = document.getElementById('alerts-list');
+      const alertBins = [...bins].filter(b => b.fill >= 70).sort((a, b) => b.fill - a.fill);
+      document.getElementById('alert-count').textContent = alertBins.length;
+
+      if (alertBins.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-6 text-slate-500 text-xs">
+            <p class="font-bold text-emerald-700 text-sm">No Overflow or Near-Full Alerts</p>
+            <p class="mt-1">All 45 monitored community bins are below 70% capacity.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = alertBins.map(bin => {
+        const isOverflow = bin.fill > 90;
+        const cardStyle = isOverflow
+          ? 'bg-red-600 text-white hover:bg-red-700'
+          : 'bg-amber-500 text-white hover:bg-amber-600';
+        return `
+          <button onclick="inspectBin('${bin.id}')" class="w-full text-left px-3.5 py-2.5 rounded-xl ${cardStyle} shadow-xs transition flex items-center justify-between gap-2 cursor-pointer">
+            <span class="text-xs font-bold truncate">#${bin.id} ${bin.name} (${bin.fill}% - ${isOverflow ? 'OVERFLOW' : 'NEAR FULL'})</span>
+            <span class="text-[10px] font-bold bg-black/20 px-2 py-0.5 rounded-md shrink-0">LOCATE</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // BIN INSPECTOR & SINGLE BIN COLLECTION
+    // =========================================================================
+    function inspectBin(binId) {
+      selectedBinId = binId;
+      const bin = bins.find(b => b.id === binId);
+      if (!bin) return;
+
+      const status = getStatusInfo(bin.fill);
+      const distanceCm = Math.max(2, Math.round((100 - bin.fill) * 0.95));
+
+      document.getElementById('insp-id').textContent = `#${bin.id}`;
+      document.getElementById('insp-name').textContent = bin.name;
+      document.getElementById('insp-meta').textContent = `Ultrasonic: ${distanceCm} cm • Solar Battery: ${bin.battery}%`;
+      document.getElementById('insp-fill-text').textContent = `${bin.fill}% (${status.label})`;
+      document.getElementById('insp-fill-text').style.color = status.color;
+      document.getElementById('insp-fill-bar').style.width = `${bin.fill}%`;
+      document.getElementById('insp-fill-bar').style.backgroundColor = status.color;
+
+      document.getElementById('bin-inspector-card').classList.remove('hidden');
+      renderMapPinsAndRoute();
+    }
+
+    function closeBinInspector() {
+      document.getElementById('bin-inspector-card').classList.add('hidden');
+      renderMapPinsAndRoute();
+    }
+
+    function emptySelectedBin() {
+      const bin = bins.find(b => b.id === selectedBinId);
+      if (!bin) return;
+      bin.fill = 0;
+      bin.lastPing = 'Just now';
+      showToast('Bin Collected', `Bin #${bin.id} (${bin.name}) cleared and reset to 0%.`);
+      inspectBin(bin.id);
+      refreshAll();
+    }
+
+    // =========================================================================
+    // AI ROUTE DISPATCH ANIMATION (VEHICLE #12)
+    // =========================================================================
+    function dispatchVehicle12() {
+      if (isDispatching) return;
+      const targets = getPriorityRouteBins();
+      if (targets.length === 0) {
+        showToast('Route Already Clear', 'No overflow or near-full bins require immediate dispatch.');
+        return;
+      }
+
+      isDispatching = true;
+      const btn = document.getElementById('dispatch-btn');
+      const progressWrap = document.getElementById('dispatch-progress-wrap');
+      const progressBar = document.getElementById('dispatch-bar');
+      const progressPercent = document.getElementById('dispatch-percent');
+      const statusText = document.getElementById('dispatch-status-text');
+      const truckMarker = document.getElementById('vehicle-12-marker');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      progressWrap.classList.remove('hidden');
+
+      // Update Vehicle #12 status in Fleet tab
+      VEHICLES[0].status = 'Dispatched (AI Route)';
+
+      let step = 0;
+      const totalSteps = targets.length;
+
+      showToast('Vehicle #12 Dispatched', `Driver Ramesh Yadav notified via WhatsApp for ${totalSteps} priority stops.`);
+
+      const stepInterval = setInterval(() => {
+        if (step < totalSteps) {
+          const targetBin = targets[step];
+          truckMarker.setAttribute('transform', `translate(${targetBin.x}, ${targetBin.y})`);
+          statusText.textContent = `Collecting Bin #${targetBin.id} (${targetBin.name})...`;
+
+          // Empty the bin upon arrival
+          targetBin.fill = 0;
+          targetBin.lastPing = 'Collected just now';
+          VEHICLES[0].load = Math.min(95, VEHICLES[0].load + 14);
+          VEHICLES[0].location = targetBin.name;
+
+          step++;
+          const pct = Math.round((step / totalSteps) * 100);
+          progressBar.style.width = `${pct}%`;
+          progressPercent.textContent = `${pct}%`;
+          refreshAll();
+        } else {
+          clearInterval(stepInterval);
+          statusText.textContent = 'Route Completed • Returning to Depot';
+          setTimeout(() => {
+            truckMarker.setAttribute('transform', 'translate(610, 385)');
+            progressWrap.classList.add('hidden');
+            progressBar.style.width = '0%';
+            btn.disabled = false;
+            btn.classList.remove('opacity-60');
+            VEHICLES[0].status = 'Route Completed • Standby';
+            VEHICLES[0].location = 'Sanitation Depot (Ward 12)';
+            isDispatching = false;
+            showToast('AI Route Completed', 'All priority overflow bins cleared. 4.2 L diesel saved.');
+          }, 900);
+        }
+      }, 1100);
+    }
+
+    // =========================================================================
+    // WHATSAPP DRIVER INTEGRATION (Interview Feedback Feature)
+    // =========================================================================
+    function openWhatsAppDispatchModal() {
+      const targets = getPriorityRouteBins();
+      const stopList = targets.length
+        ? targets.map((b, idx) => `${idx + 1}. Bin #${b.id} - ${b.name} (${b.fill}%)`).join('\n')
+        : 'All priority bins are currently normal (<70%).';
+
+      pendingWhatsAppText =
+        `Hello Ramesh Yadav (Vehicle #12),\n` +
+        `Please follow the AI Priority Collection Route for Ward 12:\n\n` +
+        `${stopList}\n\n` +
+        `Est. Time: 45 mins | Reply "DONE" after clearance.`;
+
+      document.getElementById('wa-message-body').textContent = pendingWhatsAppText;
+      document.getElementById('whatsapp-modal').classList.remove('hidden');
+      document.getElementById('whatsapp-modal').classList.add('flex');
+    }
+
+    function openWhatsAppForSelected() {
+      const bin = bins.find(b => b.id === selectedBinId);
+      if (!bin) return;
+      pendingWhatsAppText =
+        `Urgent Collection Alert – Ward 12:\n` +
+        `Bin #${bin.id} at ${bin.name} is at ${bin.fill}% capacity.\n` +
+        `Nearest Vehicle #12 assigned for immediate clearance.`;
+      document.getElementById('wa-message-body').textContent = pendingWhatsAppText;
+      document.getElementById('whatsapp-modal').classList.remove('hidden');
+      document.getElementById('whatsapp-modal').classList.add('flex');
+    }
+
+    function closeWhatsAppModal() {
+      document.getElementById('whatsapp-modal').classList.add('hidden');
+      document.getElementById('whatsapp-modal').classList.remove('flex');
+    }
+
+    function confirmWhatsAppSend() {
+      closeWhatsAppModal();
+      showToast('WhatsApp Alert Sent', 'Notification delivered to Driver Ramesh Yadav (+91 98490 11204).');
+    }
+
+    // =========================================================================
+    // IOT BIN SIMULATOR CONTROLS
+    // =========================================================================
+    function populateSimSelect() {
+      const select = document.getElementById('sim-bin-select');
+      select.innerHTML = bins.map(b =>
+        `<option value="${b.id}">Bin #${b.id} – ${b.name} (${b.fill}%)</option>`
+      ).join('');
+      select.value = selectedBinId;
+    }
+
+    function updateSimulatorView() {
+      const select = document.getElementById('sim-bin-select');
+      if (select && select.options.length === 0) populateSimSelect();
+      if (select) selectedBinId = select.value || selectedBinId;
+
+      const bin = bins.find(b => b.id === selectedBinId) || bins[0];
+      const status = getStatusInfo(bin.fill);
+      const distanceCm = Math.max(2, Math.round((100 - bin.fill) * 0.95));
+
+      document.getElementById('sim-fill-slider').value = bin.fill;
+      document.getElementById('sim-slider-val').textContent = `${bin.fill}%`;
+      document.getElementById('sim-slider-val').style.color = status.color;
+      document.getElementById('sim-distance').textContent = `${distanceCm} cm`;
+      document.getElementById('sim-battery').textContent = `${bin.battery}%`;
+
+      // Update SVG Waste Rectangle Height (y ranges from 271 empty to 55 full)
+      const maxHeight = 216;
+      const fillHeight = Math.round((bin.fill / 100) * maxHeight);
+      const rectY = 271 - fillHeight;
+      const wasteRect = document.getElementById('sim-waste-rect');
+      wasteRect.setAttribute('y', rectY);
+      wasteRect.setAttribute('height', fillHeight);
+      wasteRect.setAttribute('fill', status.color);
+
+      // Update Status LED
+      document.getElementById('sim-led-circle').setAttribute('fill', status.color);
+      const ledBadge = document.getElementById('sim-led-badge');
+      ledBadge.textContent = `LED: ${status.label}`;
+      ledBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold border ${status.bgClass}`;
+
+      // Update JSON Telemetry Payload
+      const payload = {
+        device_id: `GG-WARD12-BIN-${bin.id}`,
+        location: bin.name,
+        ultrasonic_distance_cm: distanceCm,
+        fill_percentage: bin.fill,
+        status: status.label,
+        solar_battery_pct: bin.battery,
+        connectivity: 'NB-IoT',
+        timestamp: new Date().toISOString()
+      };
+      document.getElementById('sim-json-payload').textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function handleSimulatorSlider(val) {
+      const bin = bins.find(b => b.id === selectedBinId);
+      if (!bin) return;
+      bin.fill = parseInt(val, 10);
+      bin.lastPing = 'Just now';
+      populateSimSelect();
+      refreshAll();
+    }
+
+    function adjustSelectedSimBin(delta) {
+      const bin = bins.find(b => b.id === selectedBinId);
+      if (!bin) return;
+      bin.fill = Math.min(100, Math.max(0, bin.fill + delta));
+      bin.lastPing = 'Just now';
+      populateSimSelect();
+      refreshAll();
+      if (bin.fill > 90) {
+        showToast('Overflow Alert Triggered', `Bin #${bin.id} (${bin.name}) reached ${bin.fill}%!`, 'alert');
+      }
+    }
+
+    function setSelectedSimBin(targetVal) {
+      const bin = bins.find(b => b.id === selectedBinId);
+      if (!bin) return;
+      bin.fill = targetVal;
+      bin.lastPing = 'Just now';
+      populateSimSelect();
+      refreshAll();
+      if (targetVal > 90) {
+        showToast('Overflow Spike Simulated', `Bin #${bin.id} (${bin.name}) pushed to ${targetVal}%. AI Route updated.`, 'alert');
+      } else {
+        showToast('Bin Reset', `Bin #${bin.id} (${bin.name}) emptied to 0%.`);
+      }
+    }
+
+    function simulateRandomSpike() {
+      const candidates = bins.filter(b => b.fill < 90);
+      const target = candidates[Math.floor(Math.random() * candidates.length)] || bins[0];
+      target.fill = 95;
+      target.lastPing = 'Just now';
+      selectedBinId = target.id;
+      populateSimSelect();
+      refreshAll();
+      showToast('Live IoT Overflow Spike!', `Bin #${target.id} (${target.name}) surged to 95%. Priority route recalculated.`, 'alert');
+    }
+
+    // =========================================================================
+    // LIVE AUTO-STREAM SIMULATION TOGGLE
+    // =========================================================================
+    function toggleLiveStream() {
+      const btn = document.getElementById('live-stream-btn');
+      const dot = document.getElementById('live-dot');
+      const label = document.getElementById('live-stream-label');
+
+      if (liveStreamInterval) {
+        clearInterval(liveStreamInterval);
+        liveStreamInterval = null;
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        label.textContent = 'Auto IoT Feed: OFF';
+        btn.classList.remove('bg-emerald-50', 'border-emerald-300', 'text-[#1B5E20]');
+        showToast('Auto IoT Stream Paused', 'Manual simulation mode active.');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-ping';
+        label.textContent = 'Auto IoT Feed: ON';
+        btn.classList.add('bg-emerald-50', 'border-emerald-300', 'text-[#1B5E20]');
+        showToast('Live IoT Stream Active', 'Simulating real-time ultrasonic sensor pings every 3 seconds.');
+        liveStreamInterval = setInterval(() => {
+          const randomBin = bins[Math.floor(Math.random() * bins.length)];
+          if (randomBin.fill < 98) {
+            randomBin.fill = Math.min(100, randomBin.fill + Math.floor(Math.random() * 6) + 2);
+            randomBin.lastPing = 'Just now';
+            populateSimSelect();
+            refreshAll();
+          }
+        }, 3000);
+      }
+    }
+
+    // =========================================================================
+    // BIN STATUS TABLE & VEHICLES GRID RENDERERS
+    // =========================================================================
+    function renderBinsTable() {
+      const tbody = document.getElementById('bins-table-body');
+      if (!tbody) return;
+
+      const query = (document.getElementById('bin-search')?.value || '').toLowerCase();
+      const filter = document.getElementById('bin-filter')?.value || 'all';
+
+      const filtered = bins.filter(b => {
+        const status = getStatusInfo(b.fill).key;
+        const matchesQuery = b.id.includes(query) || b.name.toLowerCase().includes(query);
+        const matchesFilter = filter === 'all' || status === filter;
+        return matchesQuery && matchesFilter;
+      });
+
+      tbody.innerHTML = filtered.map(b => {
+        const status = getStatusInfo(b.fill);
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4 font-extrabold text-slate-800">#${b.id}</td>
+            <td class="py-3.5 px-4 font-medium text-slate-700">${b.name}</td>
+            <td class="py-3.5 px-4 w-48">
+              <div class="flex items-center gap-2.5">
+                <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${status.barClass} rounded-full" style="width: ${b.fill}%"></div>
+                </div>
+                <span class="text-xs font-bold text-slate-700 w-9 text-right">${b.fill}%</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${status.bgClass}">${status.label}</span>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-slate-600 font-medium">☀ ${b.battery}%</td>
+            <td class="py-3.5 px-4 text-xs text-slate-500">${b.lastPing}</td>
+            <td class="py-3.5 px-4 text-right">
+              <button onclick="quickCollectBin('${b.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-[#1B5E20] text-[#1B5E20] hover:text-white border border-emerald-200 text-xs font-semibold transition">
+                Collect (0%)
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function quickCollectBin(id) {
+      const bin = bins.find(b => b.id === id);
+      if (!bin) return;
+      bin.fill = 0;
+      bin.lastPing = 'Just now';
+      populateSimSelect();
+      refreshAll();
+      showToast('Collection Logged', `Bin #${bin.id} (${bin.name}) marked empty.`);
+    }
+
+    function renderVehiclesGrid() {
+      const grid = document.getElementById('vehicles-grid');
+      if (!grid) return;
+
+      grid.innerHTML = VEHICLES.map(v => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-base font-extrabold text-slate-800">${v.id}</span>
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-[#1B5E20] border border-emerald-200">${v.status}</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Driver: <strong class="text-slate-700">${v.driver}</strong> • ${v.phone}</p>
+            <div class="mt-4 bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs space-y-1.5">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Current GPS Zone:</span>
+                <span class="font-semibold text-slate-800">${v.location}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Compactor Load:</span>
+                <span class="font-bold text-slate-800">${v.load}%</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span> GPS Active
+            </span>
+            <button onclick="switchTab('dashboard')" class="text-xs font-bold text-[#1B5E20] hover:underline">
+              Track on Map →
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function resetDemoState() {
+      bins = JSON.parse(JSON.stringify(INITIAL_BINS));
+      selectedBinId = '04';
+      VEHICLES[0].status = 'Ready for AI Dispatch';
+      VEHICLES[0].load = 35;
+      VEHICLES[0].location = 'Sanitation Depot (Ward 12)';
+      document.getElementById('vehicle-12-marker').setAttribute('transform', 'translate(610, 385)');
+      closeBinInspector();
+      populateSimSelect();
+      refreshAll();
+      showToast('Demo Reset', 'Restored Ward No. 12 initial telemetry (45 bins, 8 near-full, 3 overflowing).');
+    }
+
+    // Initialize Application on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      populateSimSelect();
+      refreshAll();
+    });
+  </script>
+</body>
+</html>
